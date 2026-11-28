@@ -1,6 +1,4 @@
-# ProjetAndroid — Lis-moi ça
-
-**Assistant de lecture vocal et mémoire pour aînés malvoyants.**
+# Lis-moi ça — Assistant de lecture vocal pour aînés malvoyants
 
 Application Android qui lit à voix haute les étiquettes de médicaments et de compléments alimentaires à partir de la caméra, conserve l'historique des lectures, suit les médicaments et envoie des rappels de prise.
 
