@@ -2,7 +2,7 @@
 
 **Équipe :** Isabelle Easton · Xuefeng Hu
 **Période :** 26 novembre au 16 décembre 2026
-**Version :** 2.1 — intègre la revue de Xuefeng (27 nov.), ses deux propositions et ses précisions du 28 nov.
+**Version :** 2.2 — intègre la revue de Xuefeng (27 nov.), ses deux propositions et ses précisions du 28 nov.
 **Référence :** plan de 6 semaines du [résumé de faisabilité](resume-faisabilite-lis-moi-ca.md)
 
 ---
@@ -69,7 +69,7 @@ data class IngredientDpd(
 
 ### 3.2 Entités Room (data/local — Xuefeng)
 
-`TypeNumero` est défini dans `modele/` (section 3.4).
+`TypeNumero` est défini dans `model/` (section 3.4).
 
 **Catégories par défaut :** créées au premier démarrage de la base par un `RoomDatabase.Callback` (`onCreate`) : Médicament, Courrier, Menu, Autre.
 
@@ -220,8 +220,8 @@ class LisMoiRepository {
     fun categories(): Flow<List<Categorie>>
 }
 
-// modele — commun (modifié seulement par une PR approuvée par les deux)
-// data/ et lecture/ dépendent de modele/, jamais l'une de l'autre
+// model — commun (modifié seulement par une PR approuvée par les deux)
+// data/ et lecture/ dépendent de model/, jamais l'une de l'autre
 enum class TypeNumero { DIN, NPN }
 data class NumeroTrouve(val numero: String, val type: TypeNumero)
 fun normaliser(texte: String): String                    // majuscules, accents, espaces, unités — utilisée par l'OCR ET par la concordance
@@ -271,7 +271,7 @@ app/src/main/java/com/lismoica/
 ├── ui/lire/              ← Isabelle
 ├── ui/historique/        ← Isabelle
 ├── ui/medicaments/       ← Xuefeng (écran « Mes médicaments »)
-├── modele/               ← commun (TypeNumero, NumeroTrouve, normaliser) — PR approuvée par les deux
+├── model/                ← commun (TypeNumero, NumeroTrouve, normaliser) — PR approuvée par les deux
 ├── camera/               ← Isabelle
 ├── lecture/              ← Isabelle (extraction, normalisation, préparation pour la voix)
 ├── voix/                 ← Isabelle
@@ -299,6 +299,7 @@ app/src/main/java/com/lismoica/
 | Type | Quoi | Qui |
 |---|---|---|
 | Tests unitaires (JUnit) | `extraireNumeros()` : vrais DIN/NPN des tests, lectures erronées (`00321772`, `800T6452`, `bIN 02354950`), numéro d'ordonnance et de lot à ignorer | Isabelle |
+| Tests unitaires | `normaliser()` (package commun `model/`) : majuscules, accents, espaces dans les nombres, unités (UI, IU, 1U, UNIT, Unité, mcg), « 1,25 » / « 1.25 » | Isabelle |
 | Tests unitaires | `preparerPourVoix()` : les 8 phrases testées à la voix (« 1 000 UI » → « mille unités internationales », DIN chiffre par chiffre…) | Isabelle |
 | Tests unitaires | Règle de concordance : Dexilant, Kirkland/acétaminophène, D-Tabs, DIN inconnu | Xuefeng |
 | Tests unitaires | Repository avec un **faux DAO** et une **fausse API** : chaque cas de `ResultatIdentification` | Xuefeng |
@@ -422,9 +423,11 @@ app/src/main/java/com/lismoica/
 | 18 | Détail S4–S6 | Reste au niveau du résumé |
 | 19 | Converter Retrofit | kotlinx.serialization, pas Gson (section 4) |
 | 20 | Concentration | `concentrationTexte` (brut) + `concentration: Double?` (3.2) |
-| 21 | Dépendance data/ → lecture/ | `TypeNumero`, `NumeroTrouve` et `normaliser()` déplacés dans `modele/` (3.4) |
+| 21 | Dépendance data/ → lecture/ | `TypeNumero`, `NumeroTrouve` et `normaliser()` déplacés dans `model/` (3.4) |
 | 22 | Dépôt public ou privé | Public, confirmé ; tableau Permis / Interdit (section 4) |
 | 23 | Versions | Numéros exacts fixés dans `libs.versions.toml` ; mise à jour par PR (section 4) |
 | 24 | Suppression et catégories | `Medicament.produitId` en RESTRICT ; catégories par défaut par `RoomDatabase.Callback` (3.2) |
+| 25 | Nom du package commun | `model/` (anglais, comme `data/` et `ui/`) au lieu de `modele/` |
+| 26 | Tests de `normaliser()` | Isabelle, puisque l'entrée OCR est de son côté (section 5) |
 | — | Proposition : deux appareils | Acceptée : matrice de compatibilité Samsung / Pixel |
 | — | Proposition : écran Mes médicaments | Acceptée : Xuefeng |
