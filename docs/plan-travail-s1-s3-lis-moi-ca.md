@@ -1,0 +1,430 @@
+# Lis-moi ça — Répartition des tâches et plan de travail (semaines 1 à 3)
+
+**Équipe :** Isabelle Easton · Xuefeng Hu
+**Période :** 26 novembre au 16 décembre 2026
+**Version :** 2.1 — intègre la revue de Xuefeng (27 nov.), ses deux propositions et ses précisions du 28 nov.
+**Référence :** plan de 6 semaines du [résumé de faisabilité](resume-faisabilite-lis-moi-ca.md)
+
+---
+
+## 1. Répartition des rôles
+
+**Isabelle : écrans, caméra, lecture et voix. Xuefeng : couche de données et écran « Mes médicaments ».** Chacune relit les pull requests de l'autre.
+
+| | Isabelle | Xuefeng |
+|---|---|---|
+| **Écrans** | Accueil, Lire (caméra), Confirmation, Historique | **Mes médicaments** (liste des médicaments enregistrés, reliée à la base) |
+| **ViewModels** | `AccueilViewModel`, `LireViewModel`, `HistoriqueViewModel` | `MesMedicamentsViewModel` |
+| **Caméra et lecture** | CameraX, ML Kit (texte + code-barres), extraction DIN/NPN | Jeu de photos de test et résultats attendus |
+| **Données** | Utilise le repository | Entités Room, DAO, `AppDatabase`, client Retrofit DPD, repository, cache hors ligne, règle de concordance |
+| **Voix** | TextToSpeech, `preparerPourVoix()`, choix de la langue | Cas de test vocaux |
+| **Conception** | Fournit les noms exacts des classes et méthodes | Maquettes, diagramme entité-relation, diagramme de classes UML |
+| **Documentation** | Notes techniques dans les PR | README, journal des défis, rapports |
+| **Tests sur appareil** | **Samsung Galaxy S25 Ultra (One UI)** | **Google Pixel 10 (Android natif)** |
+
+Si Xuefeng manque de temps, l'écran « Mes médicaments » revient à Isabelle.
+
+---
+
+## 2. Fichiers partagés : qui les modifie
+
+| Fichier ou dossier | Propriétaire | Règle pour l'autre |
+|---|---|---|
+| Navigation (`ui/navigation/`) | Isabelle | Xuefeng demande l'ajout d'une route dans sa PR ou par un message |
+| Thème Compose (`ui/theme/`) | Isabelle | Lecture seule |
+| Composants communs (`ui/composants/` : gros bouton, carte, liste accessible) | Isabelle | Xuefeng les **utilise** dans « Mes médicaments » ; pour un nouveau composant, elle le demande |
+| `AppDatabase`, migrations | Xuefeng | Lecture seule |
+| `AppContainer` (création du repository et de l'API) | Xuefeng | Lecture seule |
+| `docs/contrat.md` (section 3 ci-dessous) | Les deux | Toute modification passe par une PR **approuvée par l'autre** |
+| `build.gradle.kts`, `libs.versions.toml` | Les deux | On ajoute une dépendance seulement dans la PR qui en a besoin ; l'autre la relit |
+
+Pas d'outil d'injection de dépendances (Hilt) : un simple `AppContainer` créé dans la classe `Application` suffit pour ce projet.
+
+---
+
+## 3. Le contrat entre les deux couches (à valider jour 1)
+
+### 3.1 Réponses de l'API DPD (data/remote — Xuefeng)
+
+Champs vérifiés pendant les tests de faisabilité.
+
+```kotlin
+@Serializable
+data class ProduitDpd(
+    @SerialName("drug_code") val drugCode: Int,            // ex. 84014, 5571 : Int suffit
+    @SerialName("drug_identification_number") val din: String,
+    @SerialName("brand_name") val nomMarque: String,
+    @SerialName("company_name") val fabricant: String,
+    @SerialName("number_of_ais") val nbIngredients: String
+)
+
+@Serializable
+data class IngredientDpd(
+    @SerialName("drug_code") val drugCode: Int,
+    @SerialName("ingredient_name") val nom: String,
+    @SerialName("strength") val concentration: String,      // texte : "10000", "500"
+    @SerialName("strength_unit") val unite: String          // "Unité", "MG"…
+)
+```
+
+### 3.2 Entités Room (data/local — Xuefeng)
+
+`TypeNumero` est défini dans `modele/` (section 3.4).
+
+**Catégories par défaut :** créées au premier démarrage de la base par un `RoomDatabase.Callback` (`onCreate`) : Médicament, Courrier, Menu, Autre.
+
+```kotlin
+@Entity
+data class Categorie(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val nom: String                                          // Médicament, Courrier, Menu, Autre
+)
+
+@Entity(indices = [Index(value = ["numero"], unique = true)])
+data class ProduitReference(                                 // cache des réponses de Santé Canada
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val numero: String,                                      // DIN ou NPN, 8 chiffres
+    val type: TypeNumero,
+    val nomOfficiel: String,
+    val fabricant: String,
+    val drugCode: Int?,                                      // null pour un NPN
+    val dateMaj: Long
+)
+
+@Entity(foreignKeys = [ForeignKey(entity = ProduitReference::class,
+        parentColumns = ["id"], childColumns = ["produitId"], onDelete = ForeignKey.CASCADE)])
+data class IngredientReference(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val produitId: Long,
+    val nom: String,
+    val concentrationTexte: String,                          // texte brut de l'API, toujours conservé ("10000", "1,25")
+    val concentration: Double?,                              // converti ("1,25" ou "1.25" → 1.25) ; null si non convertible
+    val unite: String                                        // normalisée : "mg", "UI", "mcg"
+)
+
+@Entity(
+    foreignKeys = [ForeignKey(entity = ProduitReference::class,
+        parentColumns = ["id"], childColumns = ["produitId"],
+        onDelete = ForeignKey.RESTRICT)],                   // PAS de cascade : effacer le cache ne doit jamais
+    indices = [Index(value = ["codeBarres"], unique = true), Index("produitId")]   // supprimer un médicament personnel
+)
+data class Medicament(                                       // le médicament PERSONNEL de l'utilisateur
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val produitId: Long,
+    val nomAffiche: String,                                  // "Dexilant 30 mg"
+    val posologie: String,                                   // confirmée par l'utilisateur
+    val codeBarres: String?,                                 // UPC ou code de pharmacie, associé en S3
+    val dateAjout: Long,
+    val actif: Boolean = true
+)
+
+@Entity(foreignKeys = [
+    ForeignKey(entity = Categorie::class, parentColumns = ["id"], childColumns = ["categorieId"]),
+    ForeignKey(entity = Medicament::class, parentColumns = ["id"], childColumns = ["medicamentId"],
+               onDelete = ForeignKey.SET_NULL)])
+data class Lecture(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: Long,
+    val texteLu: String,                                     // texte brut de l'OCR
+    val texteVoix: String,                                   // texte préparé pour la voix
+    val langue: String,                                      // "fr" ou "en"
+    val categorieId: Long,
+    val medicamentId: Long?,                                 // null si ce n'est pas un médicament reconnu
+    val favori: Boolean = false
+)
+```
+
+**Règles de suppression :**
+- `ProduitReference` → `IngredientReference` : cascade (les ingrédients n'existent que pour leur produit).
+- `ProduitReference` → `Medicament` : **RESTRICT**. Un nettoyage du cache ne supprime que les produits qui ne sont liés à aucun médicament.
+- `Medicament` → `Lecture` : `SET_NULL` (la lecture reste dans l'historique).
+
+Les tables `Rappel` et `Prise` arrivent en semaine 4.
+
+### 3.3 Résultat d'identification et gestion des erreurs
+
+**Règle : le repository ne lance jamais d'exception vers l'interface.** Il renvoie toujours un `ResultatIdentification`, et le `LireViewModel` (Isabelle) transforme chaque cas en message à l'écran et à voix haute.
+
+```kotlin
+data class MedicamentIdentifie(
+    val produit: ProduitReference,
+    val ingredients: List<IngredientReference>,
+    val depuisCache: Boolean
+)
+
+sealed class ResultatIdentification {
+    data class Identifie(val medicament: MedicamentIdentifie) : ResultatIdentification()
+    data object NumeroInconnu : ResultatIdentification()                       // liste vide de l'API
+    data class NonConcordant(val produit: ProduitReference) : ResultatIdentification()
+    data object HorsLigneSansCache : ResultatIdentification()                  // pas d'Internet, jamais vu
+    data class ErreurReseau(val message: String) : ResultatIdentification()    // délai dépassé, HTTP 500…
+    data object ProduitNaturelNonPrisEnCharge : ResultatIdentification()       // NPN, avant la S5
+}
+```
+
+| Cas | Message vocal (Isabelle) |
+|---|---|
+| `Identifie` | « C'est Dexilant, dexlansoprazole 30 milligrammes. Est-ce correct ? » |
+| `NumeroInconnu` | « Je n'ai pas reconnu ce numéro. Tourne lentement le pot. » |
+| `NonConcordant` | « Je ne suis pas certaine. Tourne lentement le pot. » |
+| `HorsLigneSansCache` | « Pas d'Internet. Je lis seulement l'étiquette. » puis lecture du texte brut |
+| `ErreurReseau` | « Le service ne répond pas. Je lis seulement l'étiquette. » |
+| `ProduitNaturelNonPrisEnCharge` | « Produit naturel détecté. Je lis l'étiquette. » |
+
+Délai réseau maximal : **10 secondes** (réglé dans le client OkHttp).
+
+**Correspondance de chaque situation technique avec un cas :**
+
+| Situation | Cas renvoyé |
+|---|---|
+| Réponse vide de l'API (`[]`) | `NumeroInconnu` |
+| Délai dépassé (timeout, 10 s) | `ErreurReseau("délai dépassé")`, ou `Identifie(depuisCache = true)` si le produit est en cache |
+| Erreur HTTP (4xx, 5xx) ou JSON illisible | `ErreurReseau(message)`, ou le cache s'il existe |
+| Pas d'Internet, produit en cache | `Identifie(depuisCache = true)` |
+| Pas d'Internet, produit jamais vu | `HorsLigneSansCache` |
+| Produit trouvé, mais **ingrédients introuvables** (liste vide de `activeingredient`) | Concordance vérifiée sur le **nom de marque seulement** : `Identifie` si le nom concorde, sinon `NonConcordant` |
+| Produit trouvé, nom et ingrédient absents du texte lu | `NonConcordant` |
+| Concentration lue différente de celle de l'API | `NonConcordant` |
+| Numéro de type NPN | `ProduitNaturelNonPrisEnCharge` (« non pris en charge en v1 ») ; client LNHPD en S5 si le temps le permet |
+
+### 3.4 Signatures
+
+```kotlin
+// data/remote — Xuefeng
+interface SanteCanadaApi {
+    @GET("drug/drugproduct/")
+    suspend fun chercherParDin(@Query("din") din: String,
+        @Query("lang") lang: String = "fr", @Query("type") type: String = "json"): List<ProduitDpd>
+    @GET("drug/activeingredient/")
+    suspend fun ingredients(@Query("id") drugCode: Int,
+        @Query("lang") lang: String = "fr", @Query("type") type: String = "json"): List<IngredientDpd>
+}
+
+// data/repository — Xuefeng
+class LisMoiRepository {
+    // Identification : le texte lu sert à vérifier la concordance (nom, ingrédient, concentration)
+    suspend fun identifier(numero: NumeroTrouve, texteLu: String): ResultatIdentification
+
+    // Médicaments
+    fun medicaments(): Flow<List<Medicament>>
+    suspend fun enregistrerMedicament(medicament: Medicament): Long
+    suspend fun medicamentParCodeBarres(code: String): Medicament?
+    suspend fun associerCodeBarres(medicamentId: Long, code: String)
+
+    // Historique
+    fun lectures(): Flow<List<Lecture>>
+    fun lecturesFavorites(): Flow<List<Lecture>>
+    fun lecturesParCategorie(categorieId: Long): Flow<List<Lecture>>
+    suspend fun ajouterLecture(lecture: Lecture): Long
+    suspend fun basculerFavori(lectureId: Long)
+    fun categories(): Flow<List<Categorie>>
+}
+
+// modele — commun (modifié seulement par une PR approuvée par les deux)
+// data/ et lecture/ dépendent de modele/, jamais l'une de l'autre
+enum class TypeNumero { DIN, NPN }
+data class NumeroTrouve(val numero: String, val type: TypeNumero)
+fun normaliser(texte: String): String                    // majuscules, accents, espaces, unités — utilisée par l'OCR ET par la concordance
+
+// lecture — Isabelle
+fun extraireNumeros(texte: String): List<NumeroTrouve>   // 8 chiffres après corrections O→0, T→1, l→1, I→1
+fun preparerPourVoix(texte: String, langue: String): String
+```
+
+**Flux de données :** le repository renvoie des `Flow` venant de Room, qui se mettent à jour **automatiquement** après chaque insertion. Chaque ViewModel les transforme en `StateFlow` avec `stateIn(viewModelScope, …)` pour son écran.
+
+**Règle de concordance** (`identifier`, Xuefeng) : un produit est accepté si le texte lu, après `normaliser()`, contient **le nom d'un ingrédient actif** (ou un mot de 4 lettres et plus du nom de marque, à 2 erreurs près) **et**, si une concentration est lue sur l'étiquette, qu'elle correspond à celle de l'API. Exemple validé : le pot Kirkland (« ACETAMINOPHEN 500 mg ») concorde avec la fiche DPD « Comprimés d'acétaminophène… » grâce à l'ingrédient, pas à la marque.
+
+---
+
+## 4. Règles de travail sur GitHub
+
+1. **Démarrer une tâche :** `git checkout main` → `git pull` → `git checkout -b feature/nom-de-la-tache`.
+2. **Pendant la tâche :** commits petits et fréquents, poussés sur la branche.
+3. **Si `main` a avancé :** `git pull origin main` dans la branche (fusion, pas de rebase), résoudre les conflits en local, retester, pousser.
+4. **Terminer :** ouvrir une pull request vers `main`, avec une courte description et une capture si c'est un écran.
+5. **Revue :** l'autre relit **dans les 24 heures** (48 heures la fin de semaine). Elle approuve ou demande des changements.
+6. **Fusion :** **« Squash and merge »**, un seul commit propre par fonctionnalité, puis **suppression de la branche**.
+7. **Interdits :** travail direct sur `main` ; clé d'API ou capture avec nom de patient dans le dépôt.
+
+**Le dépôt est public (confirmé le 25 nov.).** Tout ce qu'on y pousse est visible par tout le monde :
+
+| Permis | Interdit |
+|---|---|
+| Code, docs, diagrammes, maquettes | Clés d'API, mots de passe, `local.properties` |
+| Photos de test de pots **sans** nom de patient (ou floutées) | Toute capture où un nom, une adresse ou un numéro de patient est lisible |
+| Numéros DIN/NPN, réponses de l'API (données publiques) | Base de données réelle d'un utilisateur, fichiers `.db` |
+| Numéros d'ordonnance masqués | Numéros de téléphone personnels |
+
+Messages de commit en français, à l'infinitif : « Ajouter l'entité Medicament ».
+
+**Gemini :** retiré de la version de base. Aucune clé d'API n'est nécessaire en S1–S3 (l'API de Santé Canada n'en demande pas). Si Gemini est ajouté plus tard en bonus, sa clé ira dans `local.properties`, ignoré par Git.
+
+### Structure du code
+
+```
+app/src/main/java/com/lismoica/
+├── ui/navigation/        ← Isabelle
+├── ui/theme/             ← Isabelle
+├── ui/composants/        ← Isabelle
+├── ui/accueil/           ← Isabelle
+├── ui/lire/              ← Isabelle
+├── ui/historique/        ← Isabelle
+├── ui/medicaments/       ← Xuefeng (écran « Mes médicaments »)
+├── modele/               ← commun (TypeNumero, NumeroTrouve, normaliser) — PR approuvée par les deux
+├── camera/               ← Isabelle
+├── lecture/              ← Isabelle (extraction, normalisation, préparation pour la voix)
+├── voix/                 ← Isabelle
+├── data/local/           ← Xuefeng
+├── data/remote/          ← Xuefeng
+├── data/repository/      ← Xuefeng
+└── AppContainer.kt       ← Xuefeng
+```
+
+### Configuration du projet
+
+| Réglage | Valeur |
+|---|---|
+| Langage | Kotlin, Jetpack Compose (gabarit *Empty Activity* d'Android Studio) |
+| Package | `com.lismoica` |
+| `minSdk` | 26 (Android 8) : couvre les téléphones plus anciens des aînés ; `RuleBasedNumberFormat` demande 24 |
+| `compileSdk` / `targetSdk` | 36 |
+| Conversion JSON de Retrofit | **kotlinx.serialization** (`converter-kotlinx-serialization`), pas Gson, puisque les DTO sont `@Serializable` |
+| Versions Kotlin, Compose BOM, Room, CameraX, ML Kit, Retrofit, kotlinx.serialization | **Fixées** (numéros exacts) dans `libs.versions.toml` lors de la création du projet. Une mise à jour de version passe par une PR dédiée, testée sur les deux téléphones |
+
+---
+
+## 5. Stratégie de tests
+
+| Type | Quoi | Qui |
+|---|---|---|
+| Tests unitaires (JUnit) | `extraireNumeros()` : vrais DIN/NPN des tests, lectures erronées (`00321772`, `800T6452`, `bIN 02354950`), numéro d'ordonnance et de lot à ignorer | Isabelle |
+| Tests unitaires | `preparerPourVoix()` : les 8 phrases testées à la voix (« 1 000 UI » → « mille unités internationales », DIN chiffre par chiffre…) | Isabelle |
+| Tests unitaires | Règle de concordance : Dexilant, Kirkland/acétaminophène, D-Tabs, DIN inconnu | Xuefeng |
+| Tests unitaires | Repository avec un **faux DAO** et une **fausse API** : chaque cas de `ResultatIdentification` | Xuefeng |
+| Tests instrumentés | DAO avec une base Room en mémoire | Xuefeng |
+| Tests sur appareil | Mêmes scénarios sur **Samsung (One UI)** et **Pixel 10 (Android natif)** | Les deux |
+
+### Matrice de compatibilité (`docs/tests/compatibilite.md`)
+
+| Scénario | Samsung S25 Ultra | Pixel 10 |
+|---|---|---|
+| Lancer l'app, permission caméra | | |
+| Scanner Dexilant (DIN en direct) | | |
+| Scanner un pot rond d'ordonnance (en tournant) | | |
+| Lampe automatique / bouton | | |
+| Lecture vocale des 8 phrases de test | | |
+| Mode avion : produit en cache / jamais vu | | |
+| Historique et favoris | | |
+| Mes médicaments | | |
+| Particularités du système (Auto Blocker, antivirus, voix par défaut…) | | |
+
+---
+
+## 6. Plan des 3 prochaines semaines
+
+### Semaine 1 — Fondations (26 nov. au 2 déc.)
+
+**Objectif : une app qui démarre, avec ses écrans, sa base de données et un appel à l'API qui fonctionne.**
+
+| Tâche | Qui | Livrable |
+|---|---|---|
+| Valider ensemble le contrat (section 3) et le mettre dans `docs/contrat.md` | Les deux | PR approuvée par les deux |
+| Créer le projet Android (réglages section 4) dans `app/` | Isabelle | Projet qui compile sur les deux téléphones |
+| Navigation + écrans vides : Accueil, Lire, Historique, Mes médicaments | Isabelle | Navigation fonctionnelle |
+| Thème accessible et composants communs (gros bouton, carte, liste) | Isabelle | `ui/theme/`, `ui/composants/` |
+| Maquettes des 4 écrans dans draw.io | Xuefeng | `docs/maquettes/` (`.drawio` + export `.png`) |
+| Diagramme entité-relation | Xuefeng | `docs/uml/` (`.drawio` + `.png`) |
+| Entités Room, DAO, `AppDatabase`, catégories par défaut | Xuefeng | Base créée au démarrage + tests de DAO |
+| Client Retrofit DPD, test avec **les 3 DIN valides** (00821772, 02354950, 00605778) et **le DIN mal lu** (00321772 → liste vide) | Xuefeng | Résultats dans Logcat |
+| `AppContainer` | Xuefeng | Repository accessible aux ViewModels |
+
+### Semaine 2 — Caméra et identification (3 au 9 déc.)
+
+**Objectif : on pointe un pot, l'app trouve le DIN et dit le nom du médicament.**
+
+| Tâche | Qui | Livrable |
+|---|---|---|
+| Écran Lire : CameraX, permission, bouton lampe | Isabelle | Aperçu caméra |
+| Analyse ML Kit en direct : texte + code-barres | Isabelle | Texte et code lus dans Logcat |
+| `extraireNumeros()`, `normaliser()` + tests unitaires | Isabelle | Tests verts |
+| Vote sur 3 images avant d'accepter un numéro | Isabelle | Numéro stable |
+| Si aucun numéro après **15 secondes** : message vocal + bouton **« Saisir le numéro »** | Isabelle | Saisie manuelle |
+| Bouton **« Prendre une photo »** (photo fixe) pour le petit texte | Isabelle | Analyse d'une photo pleine résolution |
+| `identifier()` : API, ingrédients, concordance, tous les cas de `ResultatIdentification` + tests avec faux DAO/API | Xuefeng | Tests verts |
+| Cache `ProduitReference` + `IngredientReference` (2e scan sans Internet) | Xuefeng | Test en mode avion |
+| Jeu de photos de test et résultats attendus | Xuefeng | `docs/tests/` |
+| Première ligne de la matrice de compatibilité | Les deux | Résultats Samsung + Pixel |
+
+### Semaine 3 — Voix, enregistrement et historique (10 au 16 déc.)
+
+**Objectif : l'app lit le résultat à voix haute, l'enregistre et garde l'historique.**
+
+| Tâche | Qui | Livrable |
+|---|---|---|
+| TextToSpeech + `preparerPourVoix()` + tests unitaires | Isabelle | Les 8 phrases lues correctement |
+| Détection de la langue (ML Kit Language ID) : voix anglaise pour une étiquette en anglais | Isabelle | « TAKE 1 CAPSULE ONCE DAILY » bien prononcé |
+| Écran Confirmation : « C'est ton Dexilant 30 mg ? » Oui / Non, posologie à confirmer | Isabelle | Écran |
+| Écran Historique : liste, réécoute, favoris, filtre par catégorie | Isabelle | Écran relié aux `Flow` |
+| Enregistrement d'un médicament et association du code-barres | Xuefeng | `enregistrerMedicament()`, `associerCodeBarres()` |
+| Reconnaissance rapide par code-barres déjà associé | Isabelle (scan) + Xuefeng (requête) | Pot reconnu sans OCR |
+| **Écran Mes médicaments** : liste, détail, désactiver un médicament | Xuefeng | Écran relié à la base |
+| Matrice de compatibilité complétée | Les deux | `docs/tests/compatibilite.md` |
+| Journal des défis à jour | Xuefeng | `docs/journal-defis.md` |
+| Vidéo de mi-parcours | Les deux | Voir ci-dessous |
+
+### Vidéo de mi-parcours (fin de la S3)
+
+- **Durée :** 2 à 3 minutes, enregistrée **ensemble**, en classe ou en appel vidéo.
+- **Enregistrement :** enregistreur d'écran du Samsung (Isabelle) ; Xuefeng filme le pot en même temps avec le Pixel pour montrer le geste.
+- **Scénario :** Accueil → Lire → scan du Dexilant → confirmation vocale → enregistrement → Historique (Isabelle présente) → Mes médicaments (Xuefeng présente) → 2e scan en mode avion grâce au cache.
+
+---
+
+## 7. Point d'équipe chaque semaine
+
+À la fin de chaque semaine (15 minutes) :
+1. Qu'est-ce qui est fusionné dans `main` ?
+2. Quels défis noter dans le journal ? Quelles différences entre Samsung et Pixel ?
+3. Quelque chose bloque ? On réajuste la semaine suivante.
+
+**Filet de sécurité :** si la S2 prend du retard, on reporte le vote sur 3 images, la photo fixe et le cache hors ligne, mais jamais le cœur : **caméra → numéro → API → voix**.
+
+## 8. Après la semaine 3 (rappel)
+
+- **S4 :** tables `Rappel` et `Prise`, rappels WorkManager, bouton « Pris », avertissement de double dose → **version de base complète**
+- **S5 :** accessibilité TalkBack ; client LNHPD et suppléments si le temps le permet
+- **S6 :** tests, correctifs, vidéo de démonstration, présentation
+
+---
+
+## Annexe — Réponses à la revue de Xuefeng (27 nov.)
+
+| # | Point | Décision |
+|---|---|---|
+| 1 | Classes de données non définies | Définies : section 3.1 à 3.3 |
+| 2 | `identifierMedicament()` sans texte lu | Devenue `identifier(numero, texteLu)` |
+| 3 | Contrat d'erreur absent | `ResultatIdentification` + tableau des messages + correspondance situation → cas : réponse vide, timeout, erreur HTTP, ingrédients introuvables (3.3) ; délai réseau 10 s |
+| 4 | Types | `drugCode: Int` ; `Flow` depuis Room, `StateFlow` dans les ViewModels ; mise à jour automatique |
+| 5 | « 4 DIN validés » | Corrigé : 3 DIN valides + 1 DIN mal lu rejeté |
+| 6 | Flux Git incomplet | Section 4 : branche, PR, revue sous 24 h, squash and merge, suppression de branche, fusion de `main` en cas de retard |
+| 7 | Fichiers partagés | Section 2 |
+| 8 | Clé Gemini | Gemini retiré de la version de base ; aucune clé en S1–S3 |
+| 9 | Rôle de Xuefeng | Confirmé : couche de données complète + écran Mes médicaments |
+| 10 | ViewModels et composants communs | ViewModel par propriétaire d'écran ; composants communs à Isabelle (section 2) |
+| 11 | Tests unitaires | Section 5 |
+| 12 | Code-barres et historique | Colonne `Medicament.codeBarres` (unique) ; méthodes du repository en 3.4 |
+| 13 | Cas limites | Tableau 3.3 + saisie manuelle et photo fixe (S2) + voix anglaise (S3) |
+| 14 | Chemin NPN | Reconnu par `extraireNumeros()` ; `ProduitNaturelNonPrisEnCharge` jusqu'à la S5 |
+| 15 | Vidéo de mi-parcours | Section 6 |
+| 16 | Format des maquettes | draw.io (`.drawio` + `.png`) |
+| 17 | SDK et versions | Section 4 |
+| 18 | Détail S4–S6 | Reste au niveau du résumé |
+| 19 | Converter Retrofit | kotlinx.serialization, pas Gson (section 4) |
+| 20 | Concentration | `concentrationTexte` (brut) + `concentration: Double?` (3.2) |
+| 21 | Dépendance data/ → lecture/ | `TypeNumero`, `NumeroTrouve` et `normaliser()` déplacés dans `modele/` (3.4) |
+| 22 | Dépôt public ou privé | Public, confirmé ; tableau Permis / Interdit (section 4) |
+| 23 | Versions | Numéros exacts fixés dans `libs.versions.toml` ; mise à jour par PR (section 4) |
+| 24 | Suppression et catégories | `Medicament.produitId` en RESTRICT ; catégories par défaut par `RoomDatabase.Callback` (3.2) |
+| — | Proposition : deux appareils | Acceptée : matrice de compatibilité Samsung / Pixel |
+| — | Proposition : écran Mes médicaments | Acceptée : Xuefeng |
