@@ -1,0 +1,330 @@
+# Lis-moi ça — Contrat et noms du projet
+
+**Version 1.2 — validée par Xuefeng le 28 nov.** · Isabelle Easton · Xuefeng Hu
+**Référence :** section 3 du [plan de travail S1-S3](plan-travail-s1-s3-lis-moi-ca.md)
+
+Toute modification de ce document passe par une pull request **approuvée par les deux**.
+**En cas de différence avec le plan, ce contrat fait foi** pour les noms, les types et les contraintes.
+
+---
+
+## 1. Règles de nommage
+
+| Élément | Règle | Exemple |
+|---|---|---|
+| Dossiers techniques | Anglais, minuscules | `data/`, `ui/`, `model/`, `camera/` |
+| Dossiers de fonctionnalité | Français, minuscules, sans accent | `lecture/`, `voix/`, `accueil/`, `medicaments/` |
+| Classes, entités, écrans | Français, `PascalCase`, sans accent | `Medicament`, `LireEcran` |
+| Suffixes Android | Anglais | `Dao`, `ViewModel`, `Repository`, `Database` |
+| Fonctions et variables | Français, `camelCase`, sans accent | `extraireNumeros()`, `nomAffiche` |
+| Constantes | `MAJUSCULES_AVEC_SOULIGNES` | `DELAI_RESEAU_SECONDES` |
+| Écrans Compose | Nom + `Ecran` | `HistoriqueEcran` |
+| Tests | Classe testée + `Test` | `ExtraireNumerosTest` |
+| Branches Git | `feature/…` pour le code, `docs/…` pour la documentation, `fix/…` pour une correction | `feature/camera-ocr` |
+| Commits | Français, infinitif | « Ajouter l'entité Medicament » |
+
+**Pas d'accents dans le code** (`Medicament`, pas `Médicament`). Les accents vont seulement dans les textes affichés ou lus à voix haute.
+
+---
+
+## 2. Packages
+
+Racine : **`com.lismoica`**
+
+| Package | Propriétaire | Contenu |
+|---|---|---|
+| `ui.navigation` | Isabelle | `Routes`, `NavGraph` |
+| `ui.theme` | Isabelle | Thème accessible |
+| `ui.composants` | Isabelle | Composants communs |
+| `ui.accueil` | Isabelle | Écran Accueil |
+| `ui.lire` | Isabelle | Écrans Lire et Confirmation |
+| `ui.historique` | Isabelle | Écran Historique |
+| `ui.medicaments` | Xuefeng | Écran Mes médicaments |
+| `camera` | Isabelle | CameraX, analyse ML Kit |
+| `lecture` | Isabelle | Extraction des numéros, préparation pour la voix |
+| `voix` | Isabelle | TextToSpeech |
+| `model` | **Les deux** | Types communs, `normaliser()` |
+| `data.local` | Xuefeng | Entités Room, DAO, base de données |
+| `data.remote` | Xuefeng | Retrofit, DTO de l'API |
+| `data.repository` | Xuefeng | Repository |
+| *(racine)* | Xuefeng | `AppContainer`, `LisMoiApplication` |
+| *(racine)* | Isabelle | `MainActivity` |
+
+---
+
+## 3. Écrans, routes et ViewModels
+
+| Écran (Composable) | Route | ViewModel | Propriétaire |
+|---|---|---|---|
+| `AccueilEcran` | `"accueil"` | `AccueilViewModel` | Isabelle |
+| `LireEcran` | `"lire"` | `LireViewModel` | Isabelle |
+| `ConfirmationEcran` | `"confirmation"` | `LireViewModel` (partagé avec Lire) | Isabelle |
+| `HistoriqueEcran` | `"historique"` | `HistoriqueViewModel` | Isabelle |
+| `MesMedicamentsEcran` | `"medicaments"` | `MesMedicamentsViewModel` | Xuefeng |
+
+Les routes sont des constantes dans l'objet `Routes` : `Routes.ACCUEIL`, `Routes.LIRE`, `Routes.CONFIRMATION`, `Routes.HISTORIQUE`, `Routes.MEDICAMENTS`.
+
+### Composants communs (`ui.composants`, Isabelle)
+
+| Composant | Rôle |
+|---|---|
+| `GrosBouton` | Bouton pleine largeur, gros texte, icône |
+| `CarteLecture` | Une lecture de l'historique |
+| `CarteMedicament` | Un médicament (utilisé par Mes médicaments) |
+| `ListeAccessible` | Liste compatible TalkBack |
+| `MessageVide` | Message quand une liste est vide |
+
+---
+
+## 4. Package `model` (commun)
+
+```kotlin
+package com.lismoica.model
+
+enum class TypeNumero { DIN, NPN }
+
+data class NumeroTrouve(
+    val numero: String,          // 8 chiffres
+    val type: TypeNumero
+)
+
+fun normaliser(texte: String): String
+```
+
+---
+
+## 5. Données distantes (`data.remote`, Xuefeng)
+
+```kotlin
+@Serializable
+data class ProduitDpd(
+    @SerialName("drug_code") val drugCode: Int,
+    @SerialName("drug_identification_number") val din: String,
+    @SerialName("brand_name") val nomMarque: String,
+    @SerialName("company_name") val fabricant: String
+)
+// number_of_ais n'est pas repris : aucune fonction ne l'utilise.
+// Les champs de l'API non déclarés sont ignorés grâce à Json { ignoreUnknownKeys = true }.
+
+@Serializable
+data class IngredientDpd(
+    @SerialName("drug_code") val drugCode: Int,
+    @SerialName("ingredient_name") val nom: String,
+    @SerialName("strength") val concentration: String,
+    @SerialName("strength_unit") val unite: String
+)
+
+interface SanteCanadaApi {
+    @GET("drug/drugproduct/")
+    suspend fun chercherParDin(
+        @Query("din") din: String,
+        @Query("lang") lang: String = "fr",
+        @Query("type") type: String = "json"
+    ): List<ProduitDpd>
+
+    @GET("drug/activeingredient/")
+    suspend fun ingredients(
+        @Query("id") drugCode: Int,
+        @Query("lang") lang: String = "fr",
+        @Query("type") type: String = "json"
+    ): List<IngredientDpd>
+}
+
+val json = Json { ignoreUnknownKeys = true }
+```
+
+| Nom | Valeur |
+|---|---|
+| `URL_BASE` | `https://health-products.canada.ca/api/` |
+| `DELAI_RESEAU_SECONDES` | `10` |
+
+---
+
+## 6. Base de données (`data.local`, Xuefeng)
+
+**Base :** `AppDatabase` · fichier `lismoica.db`
+
+Les dates sont des `Long` (millisecondes depuis 1970, `System.currentTimeMillis()`). Un `?` signifie que le champ peut être `null`.
+
+### `Categorie`
+
+| Champ | Type | Contrainte |
+|---|---|---|
+| `id` | `Long` | Clé primaire, auto-générée |
+| `nom` | `String` | Unique |
+
+### `ProduitReference` (cache de Santé Canada)
+
+| Champ | Type | Contrainte |
+|---|---|---|
+| `id` | `Long` | Clé primaire, auto-générée |
+| `numero` | `String` | 8 chiffres (DIN ou NPN) ; **index unique composé avec `type`** |
+| `type` | `TypeNumero` | Enregistré en texte (`"DIN"`, `"NPN"`) par un `TypeConverter` ; **index unique composé avec `numero`** |
+
+Index unique composé `(type, numero)` : `@Entity(indices = [Index(value = ["type", "numero"], unique = true)])`. Un DIN et un NPN qui auraient les mêmes 8 chiffres restent deux produits distincts. La recherche dans le cache se fait donc toujours avec le type et le numéro (`NumeroTrouve`).
+| `nomOfficiel` | `String` | |
+| `fabricant` | `String` | |
+| `drugCode` | `Int?` | `null` pour un NPN |
+| `dateMaj` | `Long` | |
+
+### `IngredientReference`
+
+| Champ | Type | Contrainte |
+|---|---|---|
+| `id` | `Long` | Clé primaire, auto-générée |
+| `produitId` | `Long` | Clé étrangère → `ProduitReference.id`, **CASCADE** ; index |
+| `nom` | `String` | |
+| `concentrationTexte` | `String` | Texte brut de l'API, toujours conservé |
+| `concentration` | `Double?` | `null` si la conversion échoue |
+| `unite` | `String` | Normalisée : `"mg"`, `"UI"`, `"mcg"`… |
+
+### `Medicament` (médicament personnel)
+
+| Champ | Type | Contrainte |
+|---|---|---|
+| `id` | `Long` | Clé primaire, auto-générée |
+| `produitId` | `Long` | Clé étrangère → `ProduitReference.id`, **RESTRICT** ; index |
+| `nomAffiche` | `String` | Ex. « Dexilant 30 mg » |
+| `posologie` | `String` | Confirmée par l'utilisateur |
+| `codeBarres` | `String?` | **Index unique** (plusieurs `null` permis) |
+| `dateAjout` | `Long` | |
+| `actif` | `Boolean` | Par défaut `true` |
+
+### `Lecture` (historique)
+
+| Champ | Type | Contrainte |
+|---|---|---|
+| `id` | `Long` | Clé primaire, auto-générée |
+| `date` | `Long` | |
+| `texteLu` | `String` | Texte brut de l'OCR |
+| `texteVoix` | `String` | Texte préparé pour la voix |
+| `langue` | `String` | `"fr"` ou `"en"` |
+| `categorieId` | `Long` | Clé étrangère → `Categorie.id`, **RESTRICT** ; index |
+| `medicamentId` | `Long?` | Clé étrangère → `Medicament.id`, **SET_NULL** ; index |
+| `favori` | `Boolean` | Par défaut `false` |
+
+### Résumé des contraintes
+
+| Relation | À la suppression du parent |
+|---|---|
+| `ProduitReference` → `IngredientReference` | **CASCADE** : les ingrédients sont supprimés |
+| `ProduitReference` → `Medicament` | **RESTRICT** : refusée si un médicament personnel l'utilise |
+| `Categorie` → `Lecture` | **RESTRICT** : refusée si des lectures l'utilisent |
+| `Medicament` → `Lecture` | **SET_NULL** : la lecture reste dans l'historique |
+
+Index uniques : `ProduitReference(type, numero)` (composé), `Medicament.codeBarres`, `Categorie.nom`.
+
+| DAO | Entité |
+|---|---|
+| `CategorieDao` | `Categorie` |
+| `ProduitReferenceDao` | `ProduitReference`, `IngredientReference` |
+| `MedicamentDao` | `Medicament` |
+| `LectureDao` | `Lecture` |
+
+**Catégories par défaut :** `Médicament`, `Courrier`, `Menu`, `Autre`.
+
+---
+
+## 7. Repository (`data.repository`, Xuefeng)
+
+**Classe :** `LisMoiRepository`
+
+```kotlin
+// Identification
+suspend fun identifier(numero: NumeroTrouve, texteLu: String): ResultatIdentification
+
+// Médicaments
+fun medicaments(): Flow<List<Medicament>>
+suspend fun enregistrerMedicament(medicament: Medicament): Long
+suspend fun medicamentParCodeBarres(code: String): Medicament?
+suspend fun associerCodeBarres(medicamentId: Long, code: String)
+
+// Historique
+fun lectures(): Flow<List<Lecture>>
+fun lecturesFavorites(): Flow<List<Lecture>>
+fun lecturesParCategorie(categorieId: Long): Flow<List<Lecture>>
+suspend fun ajouterLecture(lecture: Lecture): Long
+suspend fun basculerFavori(lectureId: Long)
+fun categories(): Flow<List<Categorie>>
+```
+
+### Résultat d'identification
+
+```kotlin
+data class MedicamentIdentifie(
+    val produit: ProduitReference,
+    val ingredients: List<IngredientReference>,
+    val depuisCache: Boolean
+)
+
+sealed class ResultatIdentification {
+    data class Identifie(val medicament: MedicamentIdentifie)
+    data object NumeroInconnu
+    data class NonConcordant(val produit: ProduitReference)
+    data object HorsLigneSansCache
+    data class ErreurReseau(val message: String)
+    data object ProduitNaturelNonPrisEnCharge
+}
+```
+
+---
+
+## 8. Lecture, caméra et voix (Isabelle)
+
+| Package | Nom | Rôle |
+|---|---|---|
+| `lecture` | `fun extraireNumeros(texte: String): List<NumeroTrouve>` | DIN/NPN à 8 chiffres après corrections |
+| `lecture` | `fun preparerPourVoix(texte: String, langue: String): String` | Nombres en lettres, unités, sigles |
+| `lecture` | `object CorrectionsOcr` | Table O→0, T→1, l→1, I→1 |
+| `lecture` | `class VoteurNumeros` | Vote sur plusieurs images : `ajouter(numeros: List<NumeroTrouve>)` à chaque image, `numeroConfirme(): NumeroTrouve?` renvoie un numéro dès qu'il est lu **identique sur 3 images**, `reinitialiser()` |
+| `camera` | `class AnalyseurEtiquette` | Analyse ML Kit (texte + code-barres) de chaque image ; transmet les numéros trouvés au `VoteurNumeros` |
+
+Le vote est dans une classe à part, et non dans `AnalyseurEtiquette`, parce qu'il ne dépend pas de la caméra : on peut le tester avec de simples listes, sans téléphone.
+| `voix` | `class LecteurVocal` | TextToSpeech, choix de la langue, vitesse |
+
+---
+
+## 9. Tests
+
+| Classe de test | Propriétaire |
+|---|---|
+| `ExtraireNumerosTest` | Isabelle |
+| `NormaliserTest` | Isabelle |
+| `VoteurNumerosTest` | Isabelle |
+| `PreparerPourVoixTest` | Isabelle |
+| `ConcordanceTest` | Xuefeng |
+| `LisMoiRepositoryTest` (avec `FauxDao` et `FausseApi`) | Xuefeng |
+| `MedicamentDaoTest`, `LectureDaoTest` (tests instrumentés) | Xuefeng |
+
+---
+
+## 10. Branches prévues (S1–S3)
+
+| Branche | Qui | Semaine |
+|---|---|---|
+| `docs/contrat` | Les deux | S1, jour 1 |
+| `feature/squelette-compose` | Isabelle | S1 |
+| `feature/theme-composants` | Isabelle | S1 |
+| `feature/room` | Xuefeng | S1 |
+| `feature/retrofit-dpd` | Xuefeng | S1 |
+| `docs/maquettes-uml` | Xuefeng | S1 |
+| `feature/camera-ocr` | Isabelle | S2 |
+| `feature/extraction-numeros` | Isabelle | S2 |
+| `feature/identification` | Xuefeng | S2 |
+| `feature/cache-hors-ligne` | Xuefeng | S2 |
+| `feature/voix` | Isabelle | S3 |
+| `feature/historique` | Isabelle | S3 |
+| `feature/confirmation` | Isabelle | S3 |
+| `feature/mes-medicaments` | Xuefeng | S3 |
+| `feature/code-barres` | Xuefeng | S3 |
+
+## 11. Fichiers de documentation (`docs/`)
+
+| Fichier | Contenu |
+|---|---|
+| `contrat.md` | Ce document |
+| `plan-travail-s1-s3-lis-moi-ca.md` | Plan et répartition |
+| `journal-defis.md` | Journal des défis, mis à jour chaque semaine |
+| `maquettes/` | Maquettes `.drawio` + `.png` |
+| `uml/` | Diagramme entité-relation et diagramme de classes |
+| `tests/compatibilite.md` | Matrice Samsung / Pixel |
