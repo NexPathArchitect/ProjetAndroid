@@ -1,0 +1,114 @@
+# Diagramme de classes — partie Xuefeng
+
+Couches : `data.local`, `data.remote`, `data.repository`, `ui.medicaments`, plus les types partagés du package `model`.
+
+## Diagramme
+
+```mermaid
+classDiagram
+    direction TB
+
+    class TypeNumero["TypeNumero<br/>(model, commun)"]
+    class NumeroTrouve["NumeroTrouve<br/>(model, commun)"]
+    class Normaliser["normaliser()<br/>(model, commun)"]
+
+    class ProduitDpd["ProduitDpd<br/>(data.remote)"]
+    class IngredientDpd["IngredientDpd<br/>(data.remote)"]
+    class SanteCanadaApi["SanteCanadaApi<br/>(data.remote)"]
+
+    class Categorie["Categorie<br/>(data.local)"]
+    class ProduitReference["ProduitReference<br/>(data.local)"]
+    class IngredientReference["IngredientReference<br/>(data.local)"]
+    class Medicament["Medicament<br/>(data.local)"]
+    class Lecture["Lecture<br/>(data.local)"]
+    class CategorieDao["CategorieDao"]
+    class ProduitReferenceDao["ProduitReferenceDao"]
+    class MedicamentDao["MedicamentDao"]
+    class LectureDao["LectureDao"]
+    class AppDatabase["AppDatabase"]
+
+    class LisMoiRepository["LisMoiRepository<br/>(data.repository)"]
+    class MedicamentIdentifie["MedicamentIdentifie"]
+    class ResultatIdentification["ResultatIdentification (sealed)"]
+
+    class MesMedicamentsViewModel["MesMedicamentsViewModel<br/>(ui.medicaments)"]
+    class MesMedicamentsEcran["MesMedicamentsEcran<br/>(ui.medicaments)"]
+
+    LisMoiRepository --> SanteCanadaApi
+    LisMoiRepository --> ProduitReferenceDao
+    LisMoiRepository --> MedicamentDao
+    LisMoiRepository --> LectureDao
+    LisMoiRepository --> CategorieDao
+    ProduitReferenceDao --> ProduitReference
+    ProduitReferenceDao --> IngredientReference
+    MedicamentDao --> Medicament
+    LectureDao --> Lecture
+    CategorieDao --> Categorie
+    AppDatabase --> ProduitReferenceDao
+    AppDatabase --> MedicamentDao
+    AppDatabase --> LectureDao
+    AppDatabase --> CategorieDao
+    MesMedicamentsViewModel --> LisMoiRepository
+    MesMedicamentsEcran --> MesMedicamentsViewModel
+```
+
+## Membres par package
+
+### `model` (commun, modifié par PR approuvée)
+
+| Type | Membres |
+|---|---|
+| `TypeNumero` | enum : `DIN`, `NPN` |
+| `NumeroTrouve` | `numero: String`, `type: TypeNumero` |
+| `normaliser()` | `normaliser(texte: String): String` — majuscules, accents, espaces, unités |
+
+### `data.remote`
+
+| Type | Membres |
+|---|---|
+| `ProduitDpd` | `drugCode: Int`, `din: String`, `nomMarque: String`, `fabricant: String` |
+| `IngredientDpd` | `drugCode: Int`, `nom: String`, `concentration: String`, `unite: String` |
+| `SanteCanadaApi` | `chercherParDin(din)`, `ingredients(drugCode)` |
+
+### `data.local`
+
+| Type | Rôle |
+|---|---|
+| `Categorie` | Catégorie par défaut : Médicament, Courrier, Menu, Autre |
+| `ProduitReference` | Cache des réponses de Santé Canada (DIN/NPN) |
+| `IngredientReference` | Ingrédients d'un produit en cache |
+| `Medicament` | Médicament personnel de l'utilisateur |
+| `Lecture` | Lecture historique (texte brut, texte voix, langue, favori) |
+| `CategorieDao`, `ProduitReferenceDao`, `MedicamentDao`, `LectureDao` | Accès Room |
+| `AppDatabase` | Base `lismoica.db`, création des catégories par défaut |
+
+### `data.repository`
+
+| Type | Rôle |
+|---|---|
+| `LisMoiRepository` | Identification, concordance, cache, médicaments, historique |
+| `MedicamentIdentifie` | Produit + ingrédients + `depuisCache` |
+| `ResultatIdentification` | `Identifie`, `NumeroInconnu`, `NonConcordant`, `HorsLigneSansCache`, `ErreurReseau`, `ProduitNaturelNonPrisEnCharge` |
+
+### `ui.medicaments`
+
+| Type | Rôle |
+|---|---|
+| `MesMedicamentsViewModel` | État de l'écran Mes médicaments, appelle le repository |
+| `MesMedicamentsEcran` | Liste, détail, désactivation d'un médicament |
+
+## Méthodes du repository
+
+```kotlin
+suspend fun identifier(numero: NumeroTrouve, texteLu: String): ResultatIdentification
+fun medicaments(): Flow<List<Medicament>>
+suspend fun enregistrerMedicament(medicament: Medicament): Long
+suspend fun medicamentParCodeBarres(code: String): Medicament?
+suspend fun associerCodeBarres(medicamentId: Long, code: String)
+fun lectures(): Flow<List<Lecture>>
+fun lecturesFavorites(): Flow<List<Lecture>>
+fun lecturesParCategorie(categorieId: Long): Flow<List<Lecture>>
+suspend fun ajouterLecture(lecture: Lecture): Long
+suspend fun basculerFavori(lectureId: Long)
+fun categories(): Flow<List<Categorie>>
+```
