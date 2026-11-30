@@ -10,38 +10,37 @@ L'application suit une **architecture en couches avec MVVM** — ce n'est pas du
 
 Différence avec le MVC : en MVC, la Vue est un layout XML, le Contrôleur est l'Activity, le Modèle est la donnée. Ici, Compose est la vue, le ViewModel joue le rôle de détenteur d'état / présentateur, et le repository est le médiateur qui choisit entre cache local et API.
 
-## 2. Schéma des couches
+## 2. Carte des responsabilités (qui fait quoi)
 
 ```mermaid
 flowchart TB
-    subgraph UI["ui/ — Isabelle sauf medicaments"]
-        E["Écrans Compose"]
-        VM["ViewModels"]
+    subgraph ISA["Isabelle — la face visible"]
+        UI["Écrans : Accueil, Lire, Confirmation, Historique<br/>+ leurs ViewModels"]
+        CAM["Caméra + ML Kit : lecture de l'étiquette, vote du numéro"]
+        VOIX["Synthèse vocale : lecture du résultat"]
     end
-    subgraph MED["ui.medicaments — Xuefeng"]
-        ME["Mes médicaments : écran + ViewModel"]
+    subgraph XUE["Xuefeng — la couche données"]
+        REPO["Repository : identifie le produit, vérifie nom / ingrédient / dose, gère le cache"]
+        DB[("Room : médicaments, lectures, catégories, cache")]
+        API["Retrofit : requête API Santé Canada (DPD)"]
+        MED["Écran Mes médicaments + ViewModel"]
     end
-    subgraph REPO["data.repository — Xuefeng"]
-        R["LisMoiRepository"]
+    subgraph COM["Commun — model"]
+        MODEL["TypeNumero, NumeroTrouve, normaliser()"]
     end
-    subgraph LOCAL["data.local — Xuefeng"]
-        DB[("Room : AppDatabase + DAO")]
-    end
-    subgraph REMOTE["data.remote — Xuefeng"]
-        API["SanteCanadaApi (Retrofit)"]
-    end
-    subgraph MODEL["model — commun"]
-        M["TypeNumero · NumeroTrouve · normaliser()"]
-    end
-    E --> VM
-    ME --> R
-    VM --> R
-    R --> DB
-    R --> API
-    DB --> M
-    API --> M
-    R --> M
+
+    UI --> REPO
+    UI --> VOIX
+    CAM --> REPO
+    MED --> REPO
+    REPO --> DB
+    REPO --> API
+    DB --> MODEL
+    API --> MODEL
+    REPO --> MODEL
 ```
+
+Une flèche veut dire « appelle / utilise ». Isabelle construit ce que l'utilisateur voit et entend ; Xuefeng construit la couche derrière ; le `LisMoiRepository` est le point de rencontre entre les deux.
 
 ## 3. Répartition
 
@@ -60,7 +59,9 @@ Diagrammes détaillés par personne :
 - [classes-xuefeng.md](classes-xuefeng.md)
 - [classes-isabelle.md](classes-isabelle.md)
 
-## 4. Diagramme de classes (vue d'ensemble)
+## 4. Diagramme de classes (détail technique)
+
+> La carte de la section 2 suffit pour comprendre la répartition. Ce diagramme liste toutes les classes et leurs relations directes, utile au moment du codage.
 
 ```mermaid
 classDiagram
