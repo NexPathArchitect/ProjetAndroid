@@ -30,6 +30,11 @@ Tests de faisabilité terminés ; plan de travail des semaines 1 à 3 validé. L
 | [`docs/proposition-lis-moi-ca.md`](docs/proposition-lis-moi-ca.md) | Proposition de projet : objectif, fonctionnalités, public cible et technologies. |
 | [`docs/resume-faisabilite-lis-moi-ca.md`](docs/resume-faisabilite-lis-moi-ca.md) | Résumé de faisabilité : verdict, périmètre v1, risques et mesures, plan de 6 semaines. |
 | [`docs/plan-travail-s1-s3-lis-moi-ca.md`](docs/plan-travail-s1-s3-lis-moi-ca.md) | Plan de travail S1–S3 : répartition des rôles, contrat entre les couches, règles GitHub, stratégie de tests et calendrier. |
+| [`docs/uml/architecture.md`](docs/uml/architecture.md) | Architecture générale en couches/MVVM et vue d'ensemble des classes. |
+| [`docs/uml/er-diagram.md`](docs/uml/er-diagram.md) | Diagramme ER des tables Room, contraintes de suppression et index. |
+| [`docs/uml/classes-xuefeng.md`](docs/uml/classes-xuefeng.md) | Diagramme de classes : couche données et écran Mes médicaments (Xuefeng). |
+| [`docs/uml/classes-isabelle.md`](docs/uml/classes-isabelle.md) | Diagramme de classes : écrans, caméra, lecture et voix (Isabelle). |
+| [`docs/maquettes/wireframes.md`](docs/maquettes/wireframes.md) | Maquettes fil de fer des cinq écrans. |
 | [`docs/rapport-faisabilite-lis-moi-ca.md`](docs/rapport-faisabilite-lis-moi-ca.md) | Rapport de faisabilité : tests ML Kit (direct et photo), API DPD et LNHPD, synthèse vocale, défis et solutions. |
 | [`docs/rapport-test-preliminaire-lis-moi-ca.md`](docs/rapport-test-preliminaire-lis-moi-ca.md) | Rapport de test préliminaire : lectures d'étiquettes, requêtes API, contraintes de conception, verdict préliminaire et mesures prévues. |
 
