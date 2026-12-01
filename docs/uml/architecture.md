@@ -1,5 +1,7 @@
 # Architecture générale — Lis-moi ça
 
+Source draw.io : [architecture.drawio](architecture.drawio) · aperçu PNG : ![Architecture générale](architecture.png)
+
 ## 1. Type d'architecture
 
 L'application suit une **architecture en couches avec MVVM** — ce n'est pas du MVC.
@@ -31,7 +33,7 @@ flowchart TB
 
     UI --> REPO
     UI --> VOIX
-    CAM --> REPO
+    CAM --> UI
     MED --> REPO
     REPO --> DB
     REPO --> API
@@ -71,6 +73,11 @@ classDiagram
     class NumeroTrouve["NumeroTrouve (model)"]
     class Normaliser["normaliser() (model)"]
 
+    class MainActivity["MainActivity (racine, Isabelle)"]
+    class LisMoiApplication["LisMoiApplication (racine, Xuefeng)"]
+    class AppContainer["AppContainer (racine, Xuefeng)"]
+    class TypeConverter["TypeConverter (data.local)"]
+
     class ProduitDpd["ProduitDpd (remote)"]
     class IngredientDpd["IngredientDpd (remote)"]
     class SanteCanadaApi["SanteCanadaApi"]
@@ -102,8 +109,17 @@ classDiagram
     class AnalyseurEtiquette["AnalyseurEtiquette (camera)"]
     class VoteurNumeros["VoteurNumeros (lecture)"]
     class ExtraireNumeros["extraireNumeros()"]
+    class CorrectionsOcr["CorrectionsOcr (lecture)"]
     class PreparerPourVoix["preparerPourVoix()"]
     class LecteurVocal["LecteurVocal (voix)"]
+
+    MainActivity --> NavGraph
+
+    LisMoiApplication --> AppContainer
+    AppContainer --> AppDatabase
+    AppContainer --> SanteCanadaApi
+    AppContainer --> LisMoiRepository
+    TypeConverter --> ProduitReference
 
     AccueilEcran --> AccueilViewModel
     LireEcran --> LireViewModel
@@ -120,10 +136,18 @@ classDiagram
     LisMoiRepository --> MedicamentDao
     LisMoiRepository --> LectureDao
     LisMoiRepository --> CategorieDao
+    LisMoiRepository --> ResultatIdentification
+    ResultatIdentification --> MedicamentIdentifie
 
+    SanteCanadaApi --> ProduitDpd
+    SanteCanadaApi --> IngredientDpd
+
+    AnalyseurEtiquette --> ExtraireNumeros
+    ExtraireNumeros --> CorrectionsOcr
+    ExtraireNumeros --> NumeroTrouve
     AnalyseurEtiquette --> VoteurNumeros
     VoteurNumeros --> NumeroTrouve
-    ExtraireNumeros --> NumeroTrouve
+    LireViewModel --> PreparerPourVoix
     LireViewModel --> LecteurVocal
     HistoriqueViewModel --> LecteurVocal
 ```
@@ -132,8 +156,8 @@ classDiagram
 
 ## 5. Flux d'appel typique
 
-1. `LireEcran` affiche l'aperçu caméra ; `AnalyseurEtiquette` transmet le texte lu au `VoteurNumeros`.
+1. `LireEcran` affiche l'aperçu caméra ; `AnalyseurEtiquette` transmet le texte lu à `extraireNumeros()`, puis au `VoteurNumeros`.
 2. Un numéro confirmé est passé au `LireViewModel`, qui appelle `LisMoiRepository.identifier(numero, texteLu)`.
-3. Le repository cherche d'abord le cache Room ; si absent, appelle `SanteCanadaApi` (DPD), puis vérifie nom / ingrédient / concentration avec `normaliser()`.
-4. Il renvoie un `ResultatIdentification` ; le ViewModel traduit chaque cas en message écran et vocal.
+3. Le repository vérifie d'abord le cache Room : s'il existe et que `dateMaj` a moins de 30 jours, il l'utilise ; sinon il appelle `SanteCanadaApi` (DPD), puis vérifie nom / ingrédient / concentration avec `normaliser()`. En cas d'échec réseau, il retombe sur l'ancien cache s'il existe.
+4. Il renvoie un `ResultatIdentification` ; le ViewModel traduit chaque cas en message écran et vocal, puis appelle `preparerPourVoix()` avant la lecture.
 5. Après confirmation utilisateur, le repository écrit `Medicament` et `Lecture` en Room ; les `Flow` mettent à jour l'historique et la liste « Mes médicaments ».

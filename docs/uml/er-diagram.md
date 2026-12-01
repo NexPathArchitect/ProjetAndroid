@@ -1,6 +1,8 @@
 # Diagramme entité-relation (Room)
 
-Base : `AppDatabase` · fichier `lismoica.db`. Dates en `Long` (millisecondes). Un `?` marque un champ nullable.
+Source draw.io : [er-diagram.drawio](er-diagram.drawio) · aperçu PNG : ![Diagramme ER](er-diagram.png)
+
+Base : `AppDatabase` · fichier `lismoica.db`. Dates en `Long` (millisecondes). Les champs nullables sont indiqués en commentaire.
 
 ```mermaid
 erDiagram
@@ -16,8 +18,8 @@ erDiagram
 
     PRODUITREFERENCE {
         Long id PK
-        String numero "8 chiffres"
-        TypeNumero type "DIN ou NPN"
+        String numero "UK composite (type, numero)"
+        TypeNumero type "UK composite (type, numero) ; DIN ou NPN"
         String nomOfficiel
         String fabricant
         Int drugCode "null pour NPN"
@@ -57,12 +59,12 @@ erDiagram
 
 ## Règles de suppression
 
-| Relation | Action au suppression du parent |
+| Relation | Action à la suppression du parent |
 |---|---|
 | `ProduitReference` → `IngredientReference` | **CASCADE** : les ingrédients suivent le produit |
 | `ProduitReference` → `Medicament` | **RESTRICT** : refusée si un médicament personnel l'utilise |
 | `Categorie` → `Lecture` | **RESTRICT** : refusée si des lectures l'utilisent |
-| `Medicament` → `Lecture` | **SET_NULL** : la lecture reste dans l'historique, référence perdu |
+| `Medicament` → `Lecture` | **SET_NULL** : la lecture reste dans l'historique, référence perdue |
 
 ## Index uniques
 

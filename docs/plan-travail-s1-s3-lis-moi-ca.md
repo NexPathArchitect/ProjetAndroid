@@ -80,7 +80,7 @@ data class Categorie(
     val nom: String                                          // Médicament, Courrier, Menu, Autre
 )
 
-@Entity(indices = [Index(value = ["numero"], unique = true)])
+@Entity(indices = [Index(value = ["type", "numero"], unique = true)])
 data class ProduitReference(                                 // cache des réponses de Santé Canada
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val numero: String,                                      // DIN ou NPN, 8 chiffres
@@ -177,8 +177,10 @@ Délai réseau maximal : **10 secondes** (réglé dans le client OkHttp).
 
 | Situation | Cas renvoyé |
 |---|---|
+| Cache trouvé, `dateMaj` de moins de 30 jours | `Identifie(depuisCache = true)` sans appel API |
+| Cache trouvé, plus ancien que 30 jours | Tente l'API ; succès : met à jour le cache ; échec : retombe sur l'ancien cache |
 | Réponse vide de l'API (`[]`) | `NumeroInconnu` |
-| Délai dépassé (timeout, 10 s) | `ErreurReseau("délai dépassé")`, ou `Identifie(depuisCache = true)` si le produit est en cache |
+| Délai dépassé (timeout, 10 s) | `ErreurReseau("délai dépassé")`, ou `Identifie(depuisCache = true)` si un cache existe |
 | Erreur HTTP (4xx, 5xx) ou JSON illisible | `ErreurReseau(message)`, ou le cache s'il existe |
 | Pas d'Internet, produit en cache | `Identifie(depuisCache = true)` |
 | Pas d'Internet, produit jamais vu | `HorsLigneSansCache` |
@@ -334,7 +336,7 @@ app/src/main/java/com/lismoica/
 | Créer le projet Android (réglages section 4) dans `app/` | Isabelle | Projet qui compile sur les deux téléphones |
 | Navigation + écrans vides : Accueil, Lire, Historique, Mes médicaments | Isabelle | Navigation fonctionnelle |
 | Thème accessible et composants communs (gros bouton, carte, liste) | Isabelle | `ui/theme/`, `ui/composants/` |
-| Maquettes des 4 écrans dans draw.io | Xuefeng | `docs/maquettes/` (`.drawio` + export `.png`) |
+| Maquettes des 5 écrans dans draw.io | Xuefeng | `docs/maquettes/` (`.drawio` + export `.png`) |
 | Diagramme entité-relation | Xuefeng | `docs/uml/` (`.drawio` + `.png`) |
 | Entités Room, DAO, `AppDatabase`, catégories par défaut | Xuefeng | Base créée au démarrage + tests de DAO |
 | Client Retrofit DPD, test avec **les 3 DIN valides** (00821772, 02354950, 00605778) et **le DIN mal lu** (00321772 → liste vide) | Xuefeng | Résultats dans Logcat |

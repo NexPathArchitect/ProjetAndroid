@@ -1,5 +1,7 @@
 # Maquettes fil de fer — écrans v1
 
+Source draw.io : [wireframes.drawio](wireframes.drawio) · aperçu PNG : ![Maquettes fil de fer](wireframes.png)
+
 Maquettes basse fidélité pour la validation de la navigation et des priorités. Style cible : gros boutons, gros texte, contraste élevé, liste compatible TalkBack.
 
 ## 1. Accueil (`AccueilEcran` — Isabelle)
@@ -100,11 +102,12 @@ Maquettes basse fidélité pour la validation de la navigation et des priorités
 │ │ 2 fois par jour          ⋯  │ │
 │ └─────────────────────────────┘ │
 │                                 │
-│ [ + Ajouter un médicament ]     │
-└─────────────────────────────────┘
+│ [ + Ajouter un médicament (scan) ] │
+└───────────────────────────────────┘
 ```
 
 - Détail au choix d'un élément ; action « désactiver un médicament ».
+- Le bouton « + Ajouter un médicament » ouvre l'écran `Lire` : un médicament est ajouté en scannant l'étiquette, pas dans un formulaire séparé.
 - Réutilise les composants communs (`CarteMedicament`, `ListeAccessible`, `MessageVide`) fournis par Isabelle.
 
 ## Navigation

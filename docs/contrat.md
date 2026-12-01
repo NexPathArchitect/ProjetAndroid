@@ -1,6 +1,6 @@
 # Lis-moi ça — Contrat et noms du projet
 
-**Version 1.2 — validée par Xuefeng le 28 nov.** · Isabelle Easton · Xuefeng Hu
+**Version 1.3 — proposition dans la PR #5** · Isabelle Easton · Xuefeng Hu
 **Référence :** section 3 du [plan de travail S1-S3](plan-travail-s1-s3-lis-moi-ca.md)
 
 Toute modification de ce document passe par une pull request **approuvée par les deux**.
@@ -267,6 +267,14 @@ sealed class ResultatIdentification {
 }
 ```
 
+### Règle de cache
+
+Le repository vérifie d'abord le cache Room :
+
+- Cache présent et `dateMaj` de moins de **30 jours** : résultat renvoyé avec `depuisCache = true`.
+- Cache présent mais plus ancien que 30 jours : on tente l'API ; si l'appel réussit, on met à jour le cache ; en cas d'échec réseau, on retombe sur l'ancien cache s'il existe.
+- Aucun cache : on appelle l'API ; hors ligne ou produit jamais vu, on renvoie `HorsLigneSansCache`.
+
 ---
 
 ## 8. Lecture, caméra et voix (Isabelle)
@@ -325,6 +333,6 @@ Le vote est dans une classe à part, et non dans `AnalyseurEtiquette`, parce qu'
 | `contrat.md` | Ce document |
 | `plan-travail-s1-s3-lis-moi-ca.md` | Plan et répartition |
 | `journal-defis.md` | Journal des défis, mis à jour chaque semaine |
-| `maquettes/` | Maquettes `.drawio` + `.png` |
-| `uml/` | Diagramme entité-relation et diagramme de classes |
+| `maquettes/` | Maquettes `.drawio` + `.png`, avec aperçu Markdown |
+| `uml/` | Diagramme entité-relation et diagrammes de classes UML (`.drawio` + `.png`, avec aperçu Markdown) |
 | `tests/compatibilite.md` | Matrice Samsung / Pixel |

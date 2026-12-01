@@ -1,5 +1,7 @@
 # Diagramme de classes — partie Xuefeng
 
+Source draw.io : [classes-xuefeng.drawio](classes-xuefeng.drawio) · aperçu PNG : ![Classes Xuefeng](classes-xuefeng.png)
+
 Couches : `data.local`, `data.remote`, `data.repository`, `ui.medicaments`, plus les types partagés du package `model`.
 
 ## Diagramme
@@ -11,6 +13,9 @@ classDiagram
     class TypeNumero["TypeNumero<br/>(model, commun)"]
     class NumeroTrouve["NumeroTrouve<br/>(model, commun)"]
     class Normaliser["normaliser()<br/>(model, commun)"]
+
+    class LisMoiApplication["LisMoiApplication<br/>(racine)"]
+    class AppContainer["AppContainer<br/>(racine)"]
 
     class ProduitDpd["ProduitDpd<br/>(data.remote)"]
     class IngredientDpd["IngredientDpd<br/>(data.remote)"]
@@ -26,6 +31,7 @@ classDiagram
     class MedicamentDao["MedicamentDao"]
     class LectureDao["LectureDao"]
     class AppDatabase["AppDatabase"]
+    class TypeConverter["TypeConverter"]
 
     class LisMoiRepository["LisMoiRepository<br/>(data.repository)"]
     class MedicamentIdentifie["MedicamentIdentifie"]
@@ -34,11 +40,23 @@ classDiagram
     class MesMedicamentsViewModel["MesMedicamentsViewModel<br/>(ui.medicaments)"]
     class MesMedicamentsEcran["MesMedicamentsEcran<br/>(ui.medicaments)"]
 
+    LisMoiApplication --> AppContainer
+    AppContainer --> AppDatabase
+    AppContainer --> SanteCanadaApi
+    AppContainer --> LisMoiRepository
+    TypeConverter --> ProduitReference
+
     LisMoiRepository --> SanteCanadaApi
     LisMoiRepository --> ProduitReferenceDao
     LisMoiRepository --> MedicamentDao
     LisMoiRepository --> LectureDao
     LisMoiRepository --> CategorieDao
+    LisMoiRepository --> ResultatIdentification
+    ResultatIdentification --> MedicamentIdentifie
+
+    SanteCanadaApi --> ProduitDpd
+    SanteCanadaApi --> IngredientDpd
+
     ProduitReferenceDao --> ProduitReference
     ProduitReferenceDao --> IngredientReference
     MedicamentDao --> Medicament
@@ -62,6 +80,13 @@ classDiagram
 | `NumeroTrouve` | `numero: String`, `type: TypeNumero` |
 | `normaliser()` | `normaliser(texte: String): String` — majuscules, accents, espaces, unités |
 
+### Racine
+
+| Type | Rôle |
+|---|---|
+| `LisMoiApplication` | Classe `Application` ; crée l'`AppContainer` au démarrage |
+| `AppContainer` | Crée et partage l'API Room, `SanteCanadaApi` et `LisMoiRepository` (injection manuelle, pas de Hilt) |
+
 ### `data.remote`
 
 | Type | Membres |
@@ -80,6 +105,7 @@ classDiagram
 | `Medicament` | Médicament personnel de l'utilisateur |
 | `Lecture` | Lecture historique (texte brut, texte voix, langue, favori) |
 | `CategorieDao`, `ProduitReferenceDao`, `MedicamentDao`, `LectureDao` | Accès Room |
+| `TypeConverter` | Conversion de `TypeNumero` en texte stocké par Room |
 | `AppDatabase` | Base `lismoica.db`, création des catégories par défaut |
 
 ### `data.repository`

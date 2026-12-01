@@ -1,5 +1,7 @@
 # Diagramme de classes — partie Isabelle
 
+Source draw.io : [classes-isabelle.drawio](classes-isabelle.drawio) · aperçu PNG : ![Classes Isabelle](classes-isabelle.png)
+
 Couches : `ui.accueil`, `ui.lire`, `ui.historique`, `ui.navigation`, `ui.theme`, `ui.composants`, `camera`, `lecture`, `voix`.
 
 ## Diagramme
@@ -8,6 +10,7 @@ Couches : `ui.accueil`, `ui.lire`, `ui.historique`, `ui.navigation`, `ui.theme`,
 classDiagram
     direction TB
 
+    class MainActivity["MainActivity<br/>(racine, Isabelle)"]
     class Routes["Routes<br/>(ui.navigation)"]
     class NavGraph["NavGraph<br/>(ui.navigation)"]
     class ThemeApp["Thème accessible<br/>(ui.theme)"]
@@ -36,6 +39,8 @@ classDiagram
     class NumeroTrouve["NumeroTrouve<br/>(model, commun)"]
     class LisMoiRepository["LisMoiRepository<br/>(data.repository, Xuefeng)"]
 
+    MainActivity --> NavGraph
+
     AccueilEcran --> AccueilViewModel
     LireEcran --> LireViewModel
     ConfirmationEcran --> LireViewModel
@@ -45,7 +50,10 @@ classDiagram
     HistoriqueViewModel --> LisMoiRepository
     LireViewModel --> LecteurVocal
     HistoriqueViewModel --> LecteurVocal
+    LireViewModel --> PreparerPourVoix
 
+    AnalyseurEtiquette --> ExtraireNumeros
+    ExtraireNumeros --> CorrectionsOcr
     AnalyseurEtiquette --> VoteurNumeros
     VoteurNumeros --> NumeroTrouve
     ExtraireNumeros --> NumeroTrouve
@@ -56,6 +64,12 @@ classDiagram
 ```
 
 ## Membres par package
+
+### Racine
+
+| Type | Rôle |
+|---|---|
+| `MainActivity` | Activité principale ; héberge le `NavGraph` Compose |
 
 ### `ui.navigation`
 
