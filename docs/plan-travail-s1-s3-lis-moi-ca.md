@@ -290,7 +290,7 @@ app/src/main/java/com/lismoica/
 | Langage | Kotlin, Jetpack Compose (gabarit *Empty Activity* d'Android Studio) |
 | Package | `com.lismoica` |
 | `minSdk` | 26 (Android 8) : couvre les téléphones plus anciens des aînés ; `RuleBasedNumberFormat` demande 24 |
-| `compileSdk` / `targetSdk` | 36 |
+| `compileSdk` / `targetSdk` | 37 |
 | Conversion JSON de Retrofit | **kotlinx.serialization** (`converter-kotlinx-serialization`), pas Gson, puisque les DTO sont `@Serializable` |
 | Versions Kotlin, Compose BOM, Room, CameraX, ML Kit, Retrofit, kotlinx.serialization | **Fixées** (numéros exacts) dans `libs.versions.toml` lors de la création du projet. Une mise à jour de version passe par une PR dédiée, testée sur les deux téléphones |
 
