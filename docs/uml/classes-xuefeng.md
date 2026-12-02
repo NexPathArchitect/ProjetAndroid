@@ -85,7 +85,7 @@ classDiagram
 | Type | Rôle |
 |---|---|
 | `LisMoiApplication` | Classe `Application` ; crée l'`AppContainer` au démarrage |
-| `AppContainer` | Crée et partage l'API Room, `SanteCanadaApi` et `LisMoiRepository` (injection manuelle, pas de Hilt) |
+| `AppContainer` | Crée et partage la base Room, `SanteCanadaApi` et `LisMoiRepository` (injection manuelle, pas de Hilt) |
 
 ### `data.remote`
 

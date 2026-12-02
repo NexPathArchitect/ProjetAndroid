@@ -1,6 +1,6 @@
 # Lis-moi ça — Contrat et noms du projet
 
-**Version 1.3 — proposition dans la PR #5** · Isabelle Easton · Xuefeng Hu
+**Version 1.3 — validée le 1er déc.** · Isabelle Easton · Xuefeng Hu
 **Référence :** section 3 du [plan de travail S1-S3](plan-travail-s1-s3-lis-moi-ca.md)
 
 Toute modification de ce document passe par une pull request **approuvée par les deux**.
