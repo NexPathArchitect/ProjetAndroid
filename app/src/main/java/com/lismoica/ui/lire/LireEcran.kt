@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +28,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lismoica.ui.composants.GrosBouton
 
-/** Écran Lire : aperçu caméra et recherche du DIN/NPN (le vote est dans LireViewModel). */
+/** Écran Lire : aperçu caméra et recherche du DIN/NPN (vote et lampe dans LireViewModel). */
 @Composable
 fun LireEcran(
     viewModel: LireViewModel,
@@ -52,7 +53,12 @@ fun LireEcran(
     }
 
     val etat by viewModel.etat.collectAsStateWithLifecycle()
-    var lampeAllumee by remember { mutableStateOf(false) }
+    val lampeAllumee by viewModel.lampeAllumee.collectAsStateWithLifecycle()
+
+    // En quittant l'écran, la caméra s'arrête : on remet la lampe à zéro
+    DisposableEffect(Unit) {
+        onDispose { viewModel.eteindreLampe() }
+    }
 
     Column(
         modifier = modifier
@@ -64,6 +70,7 @@ fun LireEcran(
             ApercuCamera(
                 lampeAllumee = lampeAllumee,
                 surTexteLu = { texte -> viewModel.surTexteLu(texte) },
+                surLuminosite = { luminosite -> viewModel.surLuminosite(luminosite) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -95,7 +102,7 @@ fun LireEcran(
             if (permissionAccordee) {
                 GrosBouton(
                     texte = if (lampeAllumee) "Éteindre la lampe" else "Allumer la lampe",
-                    onClick = { lampeAllumee = !lampeAllumee }
+                    onClick = { viewModel.basculerLampe() }
                 )
             }
             GrosBouton(texte = "Taper le numéro", onClick = onSaisieManuelle)
