@@ -24,17 +24,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.lismoica.lecture.VoteurNumeros
-import com.lismoica.lecture.extraireNumeros
-import com.lismoica.model.NumeroTrouve
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lismoica.ui.composants.GrosBouton
 
-/**
- * Écran Lire : aperçu caméra, recherche du DIN/NPN, vote sur 3 images.
- * Étape suivante : LireViewModel partagé avec Confirmation (numéro + texte lu).
- */
+/** Écran Lire : aperçu caméra et recherche du DIN/NPN (le vote est dans LireViewModel). */
 @Composable
 fun LireEcran(
+    viewModel: LireViewModel,
     onNumeroTrouve: () -> Unit,
     onRetour: () -> Unit,
     modifier: Modifier = Modifier
@@ -54,8 +50,7 @@ fun LireEcran(
         if (!permissionAccordee) demanderPermission.launch(Manifest.permission.CAMERA)
     }
 
-    val voteur = remember { VoteurNumeros() }
-    var numeroConfirme by remember { mutableStateOf<NumeroTrouve?>(null) }
+    val etat by viewModel.etat.collectAsStateWithLifecycle()
     var lampeAllumee by remember { mutableStateOf(false) }
 
     Column(
@@ -67,12 +62,7 @@ fun LireEcran(
         if (permissionAccordee) {
             ApercuCamera(
                 lampeAllumee = lampeAllumee,
-                surTexteLu = { texte ->
-                    if (numeroConfirme == null) {
-                        voteur.ajouter(extraireNumeros(texte))
-                        numeroConfirme = voteur.numeroConfirme()
-                    }
-                },
+                surTexteLu = { texte -> viewModel.surTexteLu(texte) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -89,7 +79,7 @@ fun LireEcran(
             )
         }
 
-        val numero = numeroConfirme
+        val numero = etat.numeroConfirme
         Text(
             text = if (numero == null) "Approchez le pot et tournez-le lentement."
             else "${numero.type} ${numero.numero}",
@@ -99,13 +89,7 @@ fun LireEcran(
 
         if (numero != null) {
             GrosBouton(texte = "Continuer", onClick = onNumeroTrouve)
-            GrosBouton(
-                texte = "Relire",
-                onClick = {
-                    voteur.reinitialiser()
-                    numeroConfirme = null
-                }
-            )
+            GrosBouton(texte = "Relire", onClick = { viewModel.relire() })
         } else if (permissionAccordee) {
             GrosBouton(
                 texte = if (lampeAllumee) "Éteindre la lampe" else "Allumer la lampe",
