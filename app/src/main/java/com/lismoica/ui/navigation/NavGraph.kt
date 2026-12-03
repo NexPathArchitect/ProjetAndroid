@@ -12,11 +12,13 @@ import com.lismoica.ui.historique.HistoriqueEcran
 import com.lismoica.ui.lire.ConfirmationEcran
 import com.lismoica.ui.lire.LireEcran
 import com.lismoica.ui.lire.LireViewModel
+import com.lismoica.ui.lire.SaisieEcran
 import com.lismoica.ui.medicaments.MesMedicamentsEcran
 
 /**
  * Navigation entre les écrans de l'app (routes : voir Routes).
- * LireViewModel est créé ici, à la portée de l'activité, pour être partagé par Lire et Confirmation.
+ * LireViewModel est créé ici, à la portée de l'activité,
+ * pour être partagé par Lire, Saisie et Confirmation.
  */
 @Composable
 fun NavGraph(
@@ -43,6 +45,17 @@ fun NavGraph(
             LireEcran(
                 viewModel = lireViewModel,
                 onNumeroTrouve = { navController.navigate(Routes.CONFIRMATION) },
+                onSaisieManuelle = { navController.navigate(Routes.SAISIE) },
+                onRetour = { navController.popBackStack() }
+            )
+        }
+        composable(Routes.SAISIE) {
+            SaisieEcran(
+                viewModel = lireViewModel,
+                onContinuer = {
+                    // Retour depuis Confirmation → écran Lire, pas la saisie
+                    navController.navigate(Routes.CONFIRMATION) { popUpTo(Routes.LIRE) }
+                },
                 onRetour = { navController.popBackStack() }
             )
         }

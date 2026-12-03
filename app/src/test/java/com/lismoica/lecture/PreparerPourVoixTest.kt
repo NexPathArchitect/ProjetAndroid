@@ -60,4 +60,5 @@ class PreparerPourVoixTest {
         assertEquals("Vitamin D3 1000 international units", en("Vitamin D3 1,000 IU"))
         assertEquals("D. I. N. zero, two, three, five, four, nine, five, zero", en("DIN 02354950"))
     }
+
 }

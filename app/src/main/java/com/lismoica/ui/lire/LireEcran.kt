@@ -32,6 +32,7 @@ import com.lismoica.ui.composants.GrosBouton
 fun LireEcran(
     viewModel: LireViewModel,
     onNumeroTrouve: () -> Unit,
+    onSaisieManuelle: () -> Unit,
     onRetour: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -90,11 +91,14 @@ fun LireEcran(
         if (numero != null) {
             GrosBouton(texte = "Continuer", onClick = onNumeroTrouve)
             GrosBouton(texte = "Relire", onClick = { viewModel.relire() })
-        } else if (permissionAccordee) {
-            GrosBouton(
-                texte = if (lampeAllumee) "Éteindre la lampe" else "Allumer la lampe",
-                onClick = { lampeAllumee = !lampeAllumee }
-            )
+        } else {
+            if (permissionAccordee) {
+                GrosBouton(
+                    texte = if (lampeAllumee) "Éteindre la lampe" else "Allumer la lampe",
+                    onClick = { lampeAllumee = !lampeAllumee }
+                )
+            }
+            GrosBouton(texte = "Taper le numéro", onClick = onSaisieManuelle)
         }
         GrosBouton(texte = "Retour", onClick = onRetour)
     }
