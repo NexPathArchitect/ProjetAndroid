@@ -48,6 +48,8 @@ fun extraireNumeros(texte: String): List<NumeroTrouve> {
         val numero = CorrectionsOcr.corriger(mot)
         if (!numero.all { it.isDigit() }) continue
 
+        // Sans étiquette, un DIN commence par 0 et un NPN par 8 : écarte les dates (Exp 2027-03-10 lu « 20270310 »)
+        if (etiquette == null && numero[0] != '0' && numero[0] != '8') continue
         val type = etiquette ?: if (numero.startsWith("8")) TypeNumero.NPN else TypeNumero.DIN
         trouves += NumeroTrouve(numero, type)
     }

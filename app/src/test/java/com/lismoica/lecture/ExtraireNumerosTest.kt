@@ -61,4 +61,11 @@ class ExtraireNumerosTest {
     fun motsDeHuitLettresIgnores() {
         assertTrue(extraireNumeros("CAPSULES MORNING Comprimé").isEmpty())
     }
+
+
+    @Test
+    fun dateSansTiretsIgnoree() {
+        // Familiprix : date d'expiration 2027-03-10 lue « 20270310 »
+        assertTrue(extraireNumeros("Exp 20270310").isEmpty())
+    }
 }
