@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -14,9 +15,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lismoica.ui.composants.GrosBouton
+import com.lismoica.voix.rememberLecteurVocal
 
 /**
- * Confirmation du numéro lu.
+ * Confirmation du numéro lu, lu à voix haute dès l'arrivée sur l'écran.
  * Provisoire : affiche le numéro ; le nom et le dosage viendront de identifier() (Xuefeng).
  */
 @Composable
@@ -28,6 +30,12 @@ fun ConfirmationEcran(
 ) {
     val etat by viewModel.etat.collectAsStateWithLifecycle()
     val numero = etat.numeroConfirme
+    val lecteur = rememberLecteurVocal()
+
+    // Lecture automatique : l'aîné n'a rien à toucher
+    LaunchedEffect(numero) {
+        if (numero != null) lecteur.lire(viewModel.texteAPrononcer())
+    }
 
     Column(
         modifier = modifier
@@ -53,6 +61,10 @@ fun ConfirmationEcran(
             Text(
                 text = "Identification par Santé Canada à venir.",
                 style = MaterialTheme.typography.bodyLarge
+            )
+            GrosBouton(
+                texte = "Écouter encore",
+                onClick = { lecteur.lire(viewModel.texteAPrononcer()) }
             )
         }
         GrosBouton(texte = "Relire", onClick = onRelire)

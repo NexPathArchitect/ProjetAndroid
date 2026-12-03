@@ -31,8 +31,8 @@ class PreparerPourVoixTest {
 
     @Test
     fun dinChiffreParChiffre() {
-        // Test 4
-        assertEquals("DIN zéro, deux, trois, cinq, quatre, neuf, cinq, zéro", fr("DIN 02354950"))
+        // Test 4 : « DIN » était lu « daïne » par la voix Samsung → épelé
+        assertEquals("D. I. N. zéro, deux, trois, cinq, quatre, neuf, cinq, zéro", fr("DIN 02354950"))
     }
 
     @Test
@@ -58,6 +58,6 @@ class PreparerPourVoixTest {
         // Test 7 : à lire avec la voix anglaise
         assertEquals("take 1 capsule once daily", en("TAKE 1 CAPSULE ONCE DAILY"))
         assertEquals("Vitamin D3 1000 international units", en("Vitamin D3 1,000 IU"))
-        assertEquals("DIN zero, two, three, five, four, nine, five, zero", en("DIN 02354950"))
+        assertEquals("D. I. N. zero, two, three, five, four, nine, five, zero", en("DIN 02354950"))
     }
 }

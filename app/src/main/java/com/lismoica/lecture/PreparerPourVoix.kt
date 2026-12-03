@@ -37,15 +37,15 @@ fun preparerPourVoix(texte: String, langue: String): String {
         nombreAPrononcer(resultat.value, francais)
     }
 
-    // 5. Mots en majuscules (sauf DIN et NPN) : « D-TABS » → « D-tabs », pour ne pas épeler
+    // 5. Sigles épelés (« DIN » était lu « daïne ») ; autres mots en majuscules en minuscules,
+    //    pour ne pas les épeler : « D-TABS » → « D-tabs »
     t = t.replace(Regex("(?<!\\p{L})\\p{Lu}{2,}(?!\\p{L})")) { resultat ->
-        if (resultat.value in SIGLES) resultat.value else resultat.value.lowercase()
+        SIGLES[resultat.value] ?: resultat.value.lowercase()
     }
     return t
 }
 
-private val SIGLES = setOf("DIN", "NPN")
-
+private val SIGLES = mapOf("DIN" to "D. I. N.", "NPN" to "N. P. N.")
 private val UNITE_APRES_NOMBRE = Regex(
     "(?<![\\p{L}\\d.,])(\\d+(?:[.,]\\d+)?) ?(UNITÉS|UNITES|UNITÉ|UNITE|UNITS|UNIT|MCG|µG|UG|MG|ML|UI|IU|1U)(?!\\p{L})",
     RegexOption.IGNORE_CASE

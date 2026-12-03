@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.lismoica.lecture.VoteurNumeros
 import com.lismoica.lecture.extraireNumeros
 import com.lismoica.model.NumeroTrouve
+import com.lismoica.lecture.preparerPourVoix
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,6 +39,11 @@ class LireViewModel : ViewModel() {
         _etat.value = EtatLecture(numero, fragments.joinToString("\n"))
     }
 
+    /** Texte que la voix doit dire, déjà préparé (DIN chiffre par chiffre). */
+    fun texteAPrononcer(): String {
+        val numero = _etat.value.numeroConfirme ?: return "Aucun numéro lu."
+        return preparerPourVoix("Numéro trouvé. ${numero.type} ${numero.numero}.", "fr")
+    }
     fun relire() {
         voteur.reinitialiser()
         fragments.clear()
