@@ -2,6 +2,7 @@ package com.lismoica.voix
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -27,13 +28,18 @@ class LecteurVocal(context: Context) : TextToSpeech.OnInitListener {
         enAttente = null
     }
 
-    fun lire(texte: String, langue: String = "fr") {
+    /**
+     * [aLaSuite] = true : attend la fin de la phrase en cours (ex. « Lampe allumée »).
+     * Sinon, coupe la phrase en cours (ex. « Numéro trouvé », plus important).
+     */
+    fun lire(texte: String, langue: String = "fr", aLaSuite: Boolean = false) {
         if (!pret) {
             enAttente = texte to langue
             return
         }
         choisirLangue(langue)
-        tts.speak(texte, TextToSpeech.QUEUE_FLUSH, null, ID_LECTURE)
+        val mode = if (aLaSuite) TextToSpeech.QUEUE_ADD else TextToSpeech.QUEUE_FLUSH
+        tts.speak(texte, mode, null, ID_LECTURE)
     }
 
     // Français canadien si la voix existe sur le téléphone, sinon français ; idem pour l'anglais
@@ -72,3 +78,7 @@ fun rememberLecteurVocal(): LecteurVocal {
     }
     return lecteur
 }
+
+/** true si TalkBack (lecteur d'écran) est actif : il annonce déjà l'écran, on ne parle pas en double. */
+fun talkBackActif(context: Context): Boolean =
+    context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
